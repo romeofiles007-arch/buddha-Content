@@ -18,11 +18,14 @@ const AGENTS = {
   // ?hl=en: บัญชีที่ตั้งภาษาไทย Flow จะเป็นภาษาไทย (ปุ่ม "โปรเจ็กต์ใหม่") — ตัวขับหาปุ่มจากข้อความอังกฤษ จึงบังคับภาษาอังกฤษเสมอ
   flow: { match: 'https://flow.google.com/?hl=en', pattern: 'https://flow.google.com/*', key: 'flowTabId' },
   tiktok: { match: 'https://www.tiktok.com/tiktokstudio/upload', pattern: 'https://www.tiktok.com/tiktokstudio/*', key: 'tiktokTabId' },
+  // Gemini เว็บ — ตัวแทน ChatGPT เมื่อ ChatGPT แจ้งเกินโควตา (29 พ.ย. 2026 · ตัวขับเดียวกับตำนานจีน)
+  gemini: { match: 'https://gemini.google.com/app', pattern: 'https://gemini.google.com/*', key: 'geminiTabId' },
 }
 const CONTENT_FILES = {
   chatgpt: ['selectors.js', 'content-common.js', 'content-chatgpt.js'],
   flow: ['flow-text.js', 'flow-quota.js', 'content-flow-agent.js'],
   tiktok: ['content-common.js', 'tiktok-dom.js', 'content-tiktok.js'],
+  gemini: ['content-common.js', 'content-gemini.js'],
 }
 
 async function settings() {
@@ -349,8 +352,9 @@ async function runJob(job, agent) {
 
   // ChatGPT: แชตใหม่ = โหลดหน้าแรกใหม่ (แบบเดียวกับแผงข้าง) — กดปุ่ม New chat จาก content script ไม่ได้ผลกับหน้ารุ่นใหม่ (ต.ค. 2026)
   // โหลดจากตรงนี้ก่อนส่งงาน เพราะถ้าให้ content script โหลดหน้าเอง ตัวมันจะหายไปกลางงาน
-  if (agent === 'chatgpt' && job.kind === 'prompt' && job.payload.newChat !== false) {
-    await chrome.tabs.update(tab.id, { url: AGENTS.chatgpt.match })
+  if ((agent === 'chatgpt' || agent === 'gemini') && job.kind === 'prompt' && job.payload.newChat !== false) {
+    // Gemini: แท็บต้องอยู่หน้าสุดของหน้าต่าง — แท็บที่ซ่อนอยู่ส่งข้อความได้แต่ไม่วาดคำตอบ (ทดสอบ 29 พ.ย. 2026 รอเกิน 5 นาที)
+    await chrome.tabs.update(tab.id, { url: AGENTS[agent].match, ...(agent === 'gemini' && { active: true }) })
     await new Promise((resolve) => {
       const listener = (id, info) => {
         if (id === tab.id && info.status === 'complete') {
@@ -362,7 +366,7 @@ async function runJob(job, agent) {
       setTimeout(resolve, 30_000)
     })
     await new Promise((r) => setTimeout(r, 2500)) // หน้า SPA render ช่องพิมพ์ต่ออีกนิด
-    await reloadIfTranslated(tab.id, AGENTS.chatgpt.match, 2500)
+    await reloadIfTranslated(tab.id, AGENTS[agent].match, 2500)
   }
 
   const response = await chrome.tabs.sendMessage(tab.id, { type: 'RUN_JOB', job }).catch(async (err) => {

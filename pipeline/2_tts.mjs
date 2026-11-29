@@ -21,6 +21,7 @@ import { synthVoxcpm, voxcpmSettings, voxcpmJobSettings } from './lib/voxcpm.mjs
 import { narrateRemote, workerStatus } from './lib/tts_queue.mjs'
 import { clearAsrTimeline } from './lib/asr.mjs'
 import { readProfile } from './lib/clip_profile.mjs'
+import { loadReadings, applyReadings } from './lib/readings.mjs'
 import { PACE, paceOf } from '../extension/prompts.js'
 
 const slug = process.argv[2]
@@ -81,6 +82,11 @@ if (language === 'en' && ['f5-tts-thai', 'my-voice'].includes(config.tts.engine)
 const script = readFileSync(join(scriptDir, scriptFile), 'utf8')
 const segments = segmentScript(script)
 console.log(`script: ${scriptFile} · ภาษา ${language}`)
+// คำบาลี/ชื่อเฉพาะที่ระบบเสียงอ่านผิด → ส่งคำอ่านไปพากย์แทน (segments.json + ซับไตเติลยังใช้ตัวสะกดเดิม)
+const readings = language === 'th' ? loadReadings(slug) : {}
+const spoken = (s) => applyReadings(s.text, readings)
+const readingCount = Object.keys(readings).filter((w) => script.normalize('NFC').includes(w)).length
+if (readingCount) console.log(`คำอ่าน: แทน ${readingCount} คำในบทก่อนพากย์ (config/readings.json + 01_script/readings.json)`)
 console.log(`${segments.length} segments · ประมาณ ${estimateMinutes(script, config.script.wordsPerMinute).toFixed(1)} นาที`)
 
 const audioDir = projectDir(slug, 'audio')
@@ -118,7 +124,7 @@ writeFileSync(
       }),
       segments: segments.map((s) => ({
         index: s.index,
-        text: s.text,
+        text: spoken(s),
         out: join(partsDir, `${String(s.index).padStart(4, '0')}.wav`),
       })),
     },
@@ -157,7 +163,7 @@ if (cloud) {
   try {
     await synthCloud(
       config.tts.engine,
-      segments.map((s) => ({ index: s.index, text: s.text, out: join(partsDir, `${String(s.index).padStart(4, '0')}.wav`) })),
+      segments.map((s) => ({ index: s.index, text: spoken(s), out: join(partsDir, `${String(s.index).padStart(4, '0')}.wav`) })),
       { voice: cloud.voice, model: cloud.model, emotion: cloud.emotion ?? shared.emotion, speed: shared.speed, sampleRate: config.tts.sampleRate, tag: cloud.tag, settings: cloud.settings, pitch: cloud.pitch },
       printEvent,
     )
@@ -172,7 +178,7 @@ if (vox) {
   const shared = config.tts.myVoice ?? {}
   const used = voxcpmSettings(vox.voice, { speed: shared.speed ?? 1, eq: vox.eq, cfg: vox.cfg, steps: vox.steps })
   console.log(`เสียง VoxCPM2 · ${vox.voice} · อารมณ์ ${shared.emotion ?? 'calm'} · ความเร็ว ${used.speed} · โทน ${used.eq ?? 'clear'} · cfg ${used.cfg ?? 2} · steps ${used.steps ?? 10}${vox.remote ? ' · พากย์ที่เครื่องการ์ดจอแรง (คิว)' : ''}`)
-  const voxSegments = segments.map((s) => ({ index: s.index, text: s.text, out: join(partsDir, `${String(s.index).padStart(4, '0')}.wav`) }))
+  const voxSegments = segments.map((s) => ({ index: s.index, text: spoken(s), out: join(partsDir, `${String(s.index).padStart(4, '0')}.wav`) }))
   const voxOptions = { voice: vox.voice, emotion: shared.emotion, speed: shared.speed, cfg: vox.cfg, steps: vox.steps, eq: vox.eq }
   try {
     if (vox.remote) {

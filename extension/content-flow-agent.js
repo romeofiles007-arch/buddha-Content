@@ -939,9 +939,60 @@ const tileReadFails = new Map()
 /** สรุปการจับคู่รอบล่าสุด — ใส่ในข้อความ error ให้รู้ว่าติดตรงไหน */
 const promptStats = { tiles: 0, skipped: 0, read: 0, withShot: 0, failed: 0 }
 
+/**
+ * ช็อตที่เคยสั่งไปแล้วในแต่ละ project ของ Flow — ใช้ภาพของงานก่อน (งานที่ bridge ส่งซ้ำ · คิวข้ามแล้วทำต่อ · รอบเติมช็อตที่ขาด) แทนการสั่งวาดใหม่
+ * เจอจริง 29 พ.ย. 2026: คลิปเดียว 21 ช็อต มีภาพใน project 50+ ใบ ช็อตที่มีตัวหนังสือในภาพถูกวาดซ้ำ 8-10 รอบ เพราะภาพเก่าห้ามจับคู่เลย
+ * { [projectId]: { at, snaps: [[mediaId ที่มีอยู่ตอนส่ง prompt ชุดนั้น]], shots: { [filename]: { h: hash ของ prompt, snap } } } }
+ * ภาพเก่าใช้แทนได้เฉพาะช็อตที่ prompt ยังตรงกับที่เคยสั่ง และต้องเกิดหลังการสั่งครั้งนั้น (ไม่อยู่ใน snap) — shot list ชุดก่อนจึงไม่ถูกจับคู่ผิด
+ */
+const FLOW_SENT_SHOTS_KEY = 'flowSentShots'
+const FLOW_SENT_PROJECTS_MAX = 40
+const promptHash = (s) => {
+  let h = 5381
+  for (const ch of String(s ?? '').replace(/\s+/g, ' ').trim()) h = (Math.imul(h, 33) + ch.codePointAt(0)) >>> 0
+  return h.toString(36)
+}
+const projectId = () => /\/project\/([^/?#]+)/.exec(location.pathname)?.[1] ?? null
+
+async function sentShotsOf(project) {
+  if (!project) return null
+  return (await chrome.storage.local.get(FLOW_SENT_SHOTS_KEY))[FLOW_SENT_SHOTS_KEY]?.[project] ?? null
+}
+
+/** ช็อตใน shots ที่ใช้ภาพเก่าได้ → Map(filename → mediaId ที่มีอยู่ก่อนสั่ง prompt นี้ ซึ่งห้ามใช้) */
+function reusableShots(record, shots) {
+  const out = new Map()
+  for (const s of shots) {
+    const r = record?.shots?.[s.filename]
+    if (s.prompt && r && r.h === promptHash(s.prompt)) out.set(s.filename, new Set(record.snaps?.[r.snap] ?? []))
+  }
+  return out
+}
+
+/** จำว่าสั่ง prompt ไหนไปแล้ว — prompt เดิมคง snap เดิมไว้ ภาพจากทุกรอบที่สั่ง prompt เดียวกันจึงใช้ได้ */
+async function rememberSentShots(project, shots, before) {
+  if (!project) return
+  const all = (await chrome.storage.local.get(FLOW_SENT_SHOTS_KEY))[FLOW_SENT_SHOTS_KEY] ?? {}
+  const record = all[project] ?? { snaps: [], shots: {} }
+  let snap = -1
+  for (const s of shots) {
+    if (!s.prompt) continue
+    const h = promptHash(s.prompt)
+    if (record.shots[s.filename]?.h === h) continue
+    if (snap < 0) snap = record.snaps.push([...before]) - 1
+    record.shots[s.filename] = { h, snap }
+  }
+  record.at = Date.now()
+  delete all[project]
+  // project ล่าสุดอยู่หน้าสุด (เวลาเท่ากันก็ยังอยู่หน้า) แล้วเก็บไว้แค่ FLOW_SENT_PROJECTS_MAX อัน
+  const keep = [[project, record], ...Object.entries(all).sort((a, b) => (b[1].at ?? 0) - (a[1].at ?? 0))].slice(0, FLOW_SENT_PROJECTS_MAX)
+  await chrome.storage.local.set({ [FLOW_SENT_SHOTS_KEY]: Object.fromEntries(keep) })
+}
+
 /** เพิ่มภาพที่จับคู่ช็อตได้จาก prompt (ต่อจากภาพที่ตั้งชื่อ timecode แล้ว) — เรียกตอน Agent ว่างเท่านั้น */
-async function promptPicks(wanted, shots, { skip = new Set(), beat = async () => {} } = {}) {
+async function promptPicks(wanted, shots, { skip = new Set(), reuse = new Map(), beat = async () => {} } = {}) {
   // skip = ภาพที่มีอยู่ก่อนเริ่มงานนี้ — project เดิมอาจมีภาพของ shot list ชุดก่อน เลข SHOT ซ้ำแต่คนละฉาก ห้ามจับคู่
+  // ยกเว้นช็อตใน reuse (prompt ตรงกับที่เคยสั่งใน project นี้) ใช้ภาพเก่าที่เกิดหลังการสั่งครั้งนั้นได้
   const picks = namedPicks(wanted)
   const byNo = new Map()
   const specials = new Map() // ชื่อไฟล์ภาพพิเศษที่ยังหาไม่เจอ → คำใน prompt ที่ใช้จับคู่
@@ -956,14 +1007,18 @@ async function promptPicks(wanted, shots, { skip = new Set(), beat = async () =>
   }
   if (!byNo.size && !specials.size) return picks
   const taken = new Set([...picks.values()])
+  // ภาพเก่าใบนี้ยังอาจเป็นช็อตที่ยังขาดอยู่ไหม — ไม่ใช่ก็ไม่ต้องเปิดอ่าน prompt
+  const oldUsable = (id) => [...byNo.values(), ...specials.keys()].some((f) => reuse.has(f) && !reuse.get(f).has(id))
   const match = (id) => {
-    if (skip.has(id)) return
+    const old = skip.has(id)
+    if (old && !oldUsable(id)) return
     const t = tiles.get(id)
     const p = tilePrompts.get(id)
     if (!t?.src || !p || taken.has(t.src)) return
     const n = shotNo(p)
     const filename = n ? byNo.get(n) : [...specials].find(([, re]) => re.test(p))?.[0] ?? null
     if (!filename || picks.has(filename)) return
+    if (old && (!reuse.has(filename) || reuse.get(filename).has(id))) return
     picks.set(filename, t.src)
     taken.add(t.src)
     if (n) byNo.delete(n)
@@ -981,7 +1036,7 @@ async function promptPicks(wanted, shots, { skip = new Set(), beat = async () =>
     let n = 0
     for (const id of [...tiles.keys()]) {
       if (!byNo.size && !specials.size) break
-      if (skip.has(id) || tilePrompts.has(id) || picks.size >= wanted.size) continue
+      if ((skip.has(id) && !oldUsable(id)) || tilePrompts.has(id) || picks.size >= wanted.size) continue
       await readTilePrompt(id)
       collectTiles()
       match(id)
@@ -1094,8 +1149,11 @@ async function runImageJob(job) {
     // ภาพเก่าใน project: เก็บเฉพาะที่ตั้งชื่อไฟล์ตรงแล้ว · ไม่จับคู่จากเลข SHOT เพราะอาจเป็น shot list ชุดก่อน (คนละฉาก)
     const oldTiles = new Set(tiles.keys())
     Object.assign(promptStats, { tiles: 0, skipped: 0, read: 0, withShot: 0, failed: 0 })
-    const pick = () => promptPicks(wanted, shots, { skip: oldTiles, beat: () => toBridge('PROGRESS', { id: job.id }) })
-    await saveNew(namedPicks(wanted))
+    const project = projectId()
+    const reuse = reusableShots(await sentShotsOf(project), shots)
+    const pick = () => promptPicks(wanted, shots, { skip: oldTiles, reuse, beat: () => toBridge('PROGRESS', { id: job.id }) })
+    // ช็อตที่เคยสั่ง prompt เดียวกันใน project นี้แล้ว → อ่าน prompt ภาพเก่าหาก่อน ไม่สั่ง agent วาดซ้ำ
+    await saveNew(reuse.size ? await pick() : namedPicks(wanted))
     if (saved.size) {
       // The pipeline owns the complete style/cover prompt. Let it rebuild only missing shots.
       await toBridge('RESULT', { id: job.id, files: [], meta: { recovered: true, projectUrl: projectHref(), expected, named: saved.size } })
@@ -1104,6 +1162,7 @@ async function runImageJob(job) {
     const credits = await verifyFreeSettings(model, aspect)
     if (credits !== 0) throw new Error(`ชุด ${model} · x1 ใช้ ${Number.isFinite(credits) ? credits : '?'} credits ไม่ใช่ 0 — หยุดไว้ก่อน ไม่ได้สั่ง agent`)
     await configureAgent(model, { dryRun: false, ratio: aspect })
+    await rememberSentShots(project, shots, oldTiles)
     await sendPrompt(prompt, attachments)
     // รูปตัวละครที่แนบไปกลายเป็น tile ใน project ด้วย — นับเป็นฐานใหม่ ไม่งั้นถูกนับว่าเป็น "ภาพใหม่ที่ยังไม่ตั้งชื่อ"
     await sleep(3000)

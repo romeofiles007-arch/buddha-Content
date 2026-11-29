@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ธรรมะ Auto Bridge",
-  "version": "1.0.72",
+  "version": "1.0.75",
   "description": "ขับ ChatGPT และ Google Flow พร้อม Kie API ในเครื่องเพื่อทำคลิปการ์ตูนธรรมะอัตโนมัติ",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3znS01R+XVB5+uB5TRaudUkWEvvyP+A/jYwaQ+UyaTeMRvpFCML1wlB4kl5T3u6GUIb5BCDLOJurjqdGuj8ldfF05fH5ZFBx2Z0hszSgMplnhU+CxeZG2RL5SRDeViBUb8aakblt3l3tah8dUf0JpGqtkn2FTw+t4KbvMIqaAWZJ9GsqGkC5msMGoWFcoj/G5EUgg7ZJujxBjSrn3OnnE187uwpTJAO47vGKcZCw0vZU4iUqzntlRDPzT414ClPQFzRKVfuLTTUTCGxJn7MUePNjJLYKNfDoGqJC5exILMFn5CxD8JPivtpbromGrtSELQnKezMSY18f+OZGaliwuQIDAQAB",
   "permissions": [
@@ -17,6 +17,7 @@
   "host_permissions": [
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
+    "https://gemini.google.com/*",
     "https://flow.google.com/*",
     "https://labs.google/*",
     "https://*.googleusercontent.com/*",
@@ -29,8 +30,15 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.tiktok.com/tiktokstudio/*", "https://www.tiktok.com/login*"],
-      "js": ["content-common.js", "tiktok-dom.js", "content-tiktok.js"],
+      "matches": [
+        "https://www.tiktok.com/tiktokstudio/*",
+        "https://www.tiktok.com/login*"
+      ],
+      "js": [
+        "content-common.js",
+        "tiktok-dom.js",
+        "content-tiktok.js"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -65,6 +73,16 @@
         "flow-text.js",
         "flow-quota.js",
         "content-flow-agent.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "content-common.js",
+        "content-gemini.js"
       ],
       "run_at": "document_idle"
     }
