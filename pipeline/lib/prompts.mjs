@@ -6,6 +6,7 @@ import { characterFlowNote, bodyStyleRule, bodyStyleFlowNote, activeCharacter } 
 import { SHOT_VARIETY_RULE } from './continuity.mjs'
 import { readProfile } from './clip_profile.mjs'
 
+import { insightsText, clipExplores } from './analysis.mjs'
 import * as shared from '../../extension/prompts.js'
 
 export const { cleanScript, parseTopics, GENRES, opensWithHaveYouEver } = shared
@@ -25,13 +26,13 @@ export function topicsPrompt(config) {
 export const { parseScoredTopics } = shared
 
 /** หัวข้อพร้อมคะแนน — ชื่อหัวข้อใช้ภาษาเดียวกับเสียงพากย์ของคลิป */
-export function scoredTopicsPrompt(config, { avoid = [], seen = [], themes } = {}) {
-  return shared.scoredTopicsPrompt(blueprint(config), { titleLanguage: config.script.language, minutes: config.script.targetMinutes, avoid, seen, genre: config.script.genre, narration: config.script.buddhaNarration, mood: clipMood(config), themes: themes ?? shared.pickThemes(5, recentThemes()) })
+export function scoredTopicsPrompt(config, { avoid = [], seen = [], themes, insights = '' } = {}) {
+  return shared.scoredTopicsPrompt(blueprint(config), { titleLanguage: config.script.language, minutes: config.script.targetMinutes, avoid, seen, genre: config.script.genre, narration: config.script.buddhaNarration, mood: clipMood(config), themes: themes ?? shared.pickThemes(5, recentThemes()), insights })
 }
 
 /** profile = โปรไฟล์ของคลิป (หมวด + พระเกจิ) จาก clip_profile.mjs — ไม่มี = ให้ ChatGPT ดูหมวดจากชื่อเรื่อง */
 export function scriptPrompt(config, title, profile = null) {
-  return shared.scriptPrompt(blueprint(config), title, { ...config.script, profile, mood: profile?.mood ?? clipMood(config), theme: themeOf(slugify(title)) })
+  return shared.scriptPrompt(blueprint(config), title, { ...config.script, profile, mood: profile?.mood ?? clipMood(config), theme: themeOf(slugify(title)), insights: clipExplores(slugify(title)) ? '' : insightsText('script') })
 }
 
 
