@@ -13,7 +13,7 @@ import { randomBytes } from 'node:crypto'
 import { ROOT } from '../pipeline/lib/config.mjs'
 import { clipSource, readPost, postPrompt, parsePost, savePost } from '../pipeline/lib/post.mjs'
 import {
-  POSTING_DIR, loadAccounts, updateAccounts, publicAccounts, allTargets, findTarget, newId, cleanSlots, targetsFor, cleanCategories, CATEGORIES, clipCategory,
+  POSTING_DIR, loadAccounts, updateAccounts, publicAccounts, allTargets, findTarget, newId, cleanSlots, targetsFor, plannedPage, cleanCategories, CATEGORIES, clipCategory,
   loadQueue, saveQueue, newItem, postFromFile, cleanHashtags, videosToEnroll, clipsToPull, caption, nextFreeSlot, dueItems,
   STATUS, nextDriveUpload, driveToTrash, postingEvents, lastPosted, STORY_EVERY, storyDue, postsSinceStory,
   loadPosted, recordPosted, backfillPosted, clipKey, onePerPlatform, platformOf, PLATFORM_NAME, takenFor, nextSlotFor, readyItems, reorganizeQueue, multiAccountPlatforms, slotsFor, nextSlotForItem, scheduleTargets, setTargetTimes, dueTargets, timeFor, settleQueue,
@@ -253,7 +253,10 @@ export function createPosting({ jobs, enqueue, json, readBody, log, port, token,
     const accounts = loadAccounts()
     const known = new Set(allTargets(accounts))
     // แบ่งเพจจากผลิตต่อเนื่อง — ยังต้องผ่านกฎห้ามโพสต์ซ้ำ (แพลตฟอร์มละ 1 ปลายทาง · ไม่ลงแพลตฟอร์มที่เคยลงแล้ว)
-    const chosen = onePerPlatform((Array.isArray(pages) ? pages : []).filter((k) => known.has(k)), { clip: clipKey({ slug, file: main.name }) })
+    // คลิปที่ทำเพื่อเพจไหนไว้แล้ว ลงเพจนั้น แม้ลำดับแบ่งเพจจะเลื่อนไป (เช่นคลิปที่ทำต่อจากค้าง)
+    const planned = plannedPage(slug)?.key
+    const wanted = (Array.isArray(pages) ? pages : []).map((k) => (planned && known.has(planned) && platformOf(k) === platformOf(planned) ? planned : k))
+    const chosen = onePerPlatform(wanted.filter((k) => known.has(k)), { clip: clipKey({ slug, file: main.name }) })
     let item = queue.find((q) => q.slug === slug && q.file === main.name)
     if (!item) {
       item = newItem({ slug, file: main.name, title: video.title ?? slug, post: readPost(slug) })

@@ -7,6 +7,7 @@ import { SHOT_VARIETY_RULE } from './continuity.mjs'
 import { readProfile } from './clip_profile.mjs'
 
 import { insightsText, clipExplores } from './analysis.mjs'
+import { plannedPage } from './posting.mjs'
 import * as shared from '../../extension/prompts.js'
 
 export const { cleanScript, parseTopics, GENRES, opensWithHaveYouEver } = shared
@@ -32,7 +33,7 @@ export function scoredTopicsPrompt(config, { avoid = [], seen = [], themes, insi
 
 /** profile = โปรไฟล์ของคลิป (หมวด + พระเกจิ) จาก clip_profile.mjs — ไม่มี = ให้ ChatGPT ดูหมวดจากชื่อเรื่อง */
 export function scriptPrompt(config, title, profile = null) {
-  return shared.scriptPrompt(blueprint(config), title, { ...config.script, profile, mood: profile?.mood ?? clipMood(config), theme: themeOf(slugify(title)), insights: clipExplores(slugify(title)) ? '' : insightsText('script') })
+  return shared.scriptPrompt(blueprint(config), title, { ...config.script, profile, mood: profile?.mood ?? clipMood(config), theme: themeOf(slugify(title)), insights: clipExplores(slugify(title)) ? '' : insightsText('script', { page: plannedPage(slugify(title))?.key }) })
 }
 
 

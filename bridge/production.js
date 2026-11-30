@@ -267,7 +267,7 @@ export function createProduction({ runner, log, json, readBody, scheduler = true
    * โหมดแบ่งเพจ: เพจของคลิปถัดไปตามลำดับ (pageSequence) — คืน [key] หนึ่งเพจ
    * ทุกเพจหรือยังไม่ได้ตั้งจำนวน → null (posting เลือกทุกเพจที่รับหมวดของคลิปเอง)
    */
-  function pagesForNextClip() {
+  function pagesForNextClip({ peek = false } = {}) {
     if (settings.postPages !== 'split') return null
     let keys = []
     try {
@@ -276,7 +276,7 @@ export function createProduction({ runner, log, json, readBody, scheduler = true
     const seq = pageSequence(settings.pageQuota, keys)
     if (!seq.length) return null
     const key = seq[(state.pageIndex ?? 0) % seq.length]
-    state.pageIndex = (state.pageIndex ?? 0) + 1
+    if (!peek) state.pageIndex = (state.pageIndex ?? 0) + 1
     return [key]
   }
 
@@ -358,9 +358,11 @@ export function createProduction({ runner, log, json, readBody, scheduler = true
     const again = state.resume
     state.resume = null
     if (again) Object.assign(clip, { language: again.language ?? clip.language, titleLanguage: again.language ?? clip.titleLanguage })
+    // โหมดแบ่งเพจ: บอกเพจตั้งแต่เริ่ม ให้หัวข้อ/บททำเพื่อเพจนั้น
+    const pageNow = again ? null : pagesForNextClip({ peek: true })?.[0]
     const run = again
       ? runner.start('autopilot', again.slug, { title: again.title, genre: clip.genre, language: clip.language, titleLanguage: clip.titleLanguage, minutes: clip.minutes, env: clip.env, quiet: true })
-      : runner.start('autopilot', null, { autoTopic: true, genre: clip.genre, language: clip.language, titleLanguage: clip.titleLanguage, minutes: clip.minutes, env: clip.env, quiet: true })
+      : runner.start('autopilot', null, { autoTopic: true, genre: clip.genre, language: clip.language, titleLanguage: clip.titleLanguage, minutes: clip.minutes, env: { ...clip.env, ...(pageNow && { CLIP_PAGE: pageNow }) }, quiet: true })
     state.run = { startedAt: run.startedAt, language: clip.language, genre: again ? again.genre ?? null : categoryOf(clip.genre)?.id ?? null }
     const n = state.made + 1
     say(`${again ? `ทำต่อ "${again.title}" · ` : ''}เริ่มคลิป ${n}${settings.count ? `/${settings.count}` : ''} (${{ th: 'ไทย', zh: 'จีน', en: 'อังกฤษ' }[clip.language]}${!again && categoryOf(clip.genre) ? ` · ${categoryOf(clip.genre).name}` : ''})`)
