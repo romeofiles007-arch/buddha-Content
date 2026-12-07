@@ -29,7 +29,7 @@ import { shotlistFiles, readRounds, resetRounds, mergeRounds, saveRound, nextRou
 import { collectImages } from './lib/shotfile.mjs'
 import { characterAttachments, activeCharacter } from './lib/character.mjs'
 import { ensureProfile } from './lib/clip_profile.mjs'
-import { reviseLengthPrompt, paceOf, categoryOf, resolveMood } from '../extension/prompts.js'
+import { reviseLengthPrompt, paceOf, categoryOf, resolveMood, topicInGenre } from '../extension/prompts.js'
 import { selfMonkReady, SELF_NOT_READY } from './lib/self_monk.mjs'
 import { hasCover } from './lib/cover.mjs'
 import { clipSettings, clipTarget, clipScopeLabel, clipsDir, collectClips, scenes } from './lib/clips.mjs'
@@ -119,7 +119,14 @@ if (autoTopic) {
     addSeenTitles(offered.map((t) => t.title)) // รวมข้อที่จะถูกตัด — ครั้งหน้าไม่เสนอซ้ำ
     // ── ตัวกันทำเรื่องซ้ำ: ChatGPT ตัดสินเนื้อเรื่องเทียบ 100 เรื่องล่าสุด แล้วตัดข้อที่ซ้ำทิ้ง ──
     console.log(`   ตรวจเรื่องซ้ำกับ ${recent.length} เรื่องล่าสุด…`)
-    const screened = await screenTopics(offered, recent, async (prompt) =>
+    // เลือกหมวดไว้ → ตัดหัวข้อที่ AI เสนอนอกหมวด (ลูกค้า VDO แจ้ง 6 ธ.ค. 2026: เลือกแนวหนึ่งแต่ได้อีกแนว)
+    const inGenre = offered.filter((t) => topicInGenre(t, config.script.genre))
+    for (const t of offered.filter((x) => !inGenre.includes(x))) console.log(`   ✗ นอกหมวด ตัดออก · ${t.title} (${t.genre})`)
+    if (!inGenre.length) {
+      console.warn(`   ไม่มีหัวข้อในหมวด "${config.script.genre}" — ขอชุดใหม่ (${attempt}/3)`)
+      continue
+    }
+    const screened = await screenTopics(inGenre, recent, async (prompt) =>
       promptChatGPT(prompt, 'ตรวจเรื่องซ้ำ', { timeoutMs: 10 * 60_000 }))
     for (const r of screened.rejected) console.log(`   ✗ ซ้ำ ตัดออก · ${r.title}${r.sameAs ? ` — เหมือนเรื่อง "${r.sameAs.title}"` : ''}${r.why ? ` (${r.why})` : ''}`)
     if (!screened.judged && recent.length && screened.fresh.length) console.warn(`   ⚠ ChatGPT ตรวจเรื่องซ้ำไม่สำเร็จ${screened.error ? ` (${screened.error.message})` : ''} — ใช้ผลตรวจชื่อเรื่องในเครื่องอย่างเดียว`)

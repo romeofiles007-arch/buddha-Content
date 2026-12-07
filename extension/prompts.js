@@ -198,6 +198,17 @@ export function categoryOf(value) {
   return CATEGORIES.find((c) => c.id === v || c.name === v || v.includes(c.name.replace(/^หมวด \d · /, '')) || c.name.includes(v)) ?? null
 }
 
+/**
+ * หัวข้อนี้อยู่ในหมวดที่เลือกไหม (ดูจากคอลัมน์ Genre ที่ AI ใส่มา) — คละหมวด/ไม่ระบุ = ผ่านทุกข้อ
+ * อ่านหมวดของหัวข้อไม่ออก (ไม่มีคอลัมน์ Genre / ชื่อแปลก) = ผ่าน ตัดเฉพาะข้อที่บอกชัดว่าเป็นหมวดอื่น
+ */
+export function topicInGenre(topic, genre) {
+  const want = categoryOf(genre)
+  if (!want) return true
+  const got = categoryOf(topic?.genre)
+  return !got || got.id === want.id
+}
+
 /** พระเกจิที่ชื่อเรื่องพูดถึง (จากรายชื่อ) — ไม่พบ = null */
 export function monkInTitle(title) {
   const t = String(title ?? '')

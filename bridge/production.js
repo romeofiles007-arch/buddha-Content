@@ -32,7 +32,8 @@ export const DEFAULT_SETTINGS = {
   time: '22:00',
   delayMin: 20,
   delayMax: 40,
-  random: { genre: true, art: true, narration: true, language: false },
+  // สุ่มหมวดไม่ติ๊กไว้ตั้งแต่แรก — เดิมติ๊กไว้แล้วทับหมวดที่ลูกค้าเลือก (ลูกค้า VDO แจ้ง 6 ธ.ค. 2026: เลือกแนวไหนก็ได้แบบสุ่ม)
+  random: { genre: false, art: true, narration: true, language: false },
   languages: ['th'], // ภาษาที่สุ่มได้ (ใช้เมื่อ random.language)
   // off = เก็บในคลัง | now = เข้าคิวแล้วตั้งเวลาโพสต์ทันที · ไม่มีขั้น AI ตรวจแล้ว (ผู้ใช้ 16 พ.ย. 2026) — ค่าเก่า 'ai' นับเป็น 'now'
   autoPost: 'now',
@@ -91,6 +92,13 @@ export function cleanSettings(input = {}, base = DEFAULT_SETTINGS) {
     for (const id of SHARE_CATEGORIES) if (Number.isFinite(Number(input.genreShare[id]))) s.genreShare[id] = int(input.genreShare[id], 0, 100)
   }
   s.genreShare = { ...(s.genreShare ?? {}) }
+  // ย้ายค่าครั้งเดียว: ค่าที่บันทึกไว้ว่า "สุ่มหมวด" มาจากค่าตั้งต้นเดิม → เอาติ๊กออก ยกเว้นคนที่ตั้งสัดส่วนหมวดไว้ (ตั้งใจสุ่มจริง)
+  // หลังจากนี้ติ๊กเองได้ตามปกติ — genreDefaultV กันไม่ให้ย้ายซ้ำ
+  if (input.genreDefaultV >= 1) s.genreDefaultV = 1
+  if (!s.genreDefaultV) {
+    if (s.random.genre && !Object.values(s.genreShare).some((v) => v > 0)) s.random.genre = false
+    s.genreDefaultV = 1
+  }
   return s
 }
 
