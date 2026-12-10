@@ -26,7 +26,24 @@ export const SUBTITLE_STYLES = {
   'active-pop': { label: 'Active · เหลืองป๊อป ไฮไลต์ส้ม', active: true, text: 'FFE14D', hi: 'FF7A1A', outline: '111111' },
   'active-purple': { label: 'Active · ม่วงคาราโอเกะ', active: true, text: 'F4EEFF', hi: 'B964FF', outline: '1E0E30' },
   'active-green': { label: 'Active · เขียวเกม', active: true, text: '8CFF7A', hi: 'F4FF4D', outline: '0E2A12' },
-  'fill-orange': { label: 'ไล่สีส้มตามเสียง · ตัวใหญ่บรรทัดเดียว', fill: true, text: 'FFFFFF', bands: ['FFC21F', 'FF9A0D', 'FF6A00'], outline: '2A1405' },
+  // ไล่สีตามเสียง — ตัวใหญ่บรรทัดเดียว คำที่พูดแล้วเปลี่ยนเป็นสีที่เลือก (ไล่เฉด บน→ล่าง) · ผู้ใช้ขอให้เปลี่ยนสีได้ (10 ธ.ค. 2026)
+  ...fillStyles({
+    orange: ['ส้ม', ['FFC21F', 'FF9A0D', 'FF6A00'], '2A1405'],
+    yellow: ['เหลือง', ['FFF27A', 'FFE11F', 'FFC400'], '2A2205'],
+    gold: ['ทอง', ['FFE9A0', 'F2C14E', 'C98A12'], '2A1A05'],
+    red: ['แดง', ['FF8A7A', 'FF4A3D', 'E01E1E'], '2A0505'],
+    pink: ['ชมพู', ['FFB3E0', 'FF6FC0', 'F0369E'], '2E0620'],
+    purple: ['ม่วง', ['E0B8FF', 'B97BFF', '8A3DF0'], '1A0630'],
+    blue: ['ฟ้า', ['A8F2FF', '4FD2FF', '1A9BFF'], '051A2E'],
+    green: ['เขียว', ['C8FF8A', '7EEB4A', '2FBF2F'], '062A0A'],
+  }),
+}
+
+/** { 'fill-orange': {...}, ... } — คำที่ยังไม่พูดเป็นสีขาวทุกแบบ */
+function fillStyles(colors) {
+  return Object.fromEntries(
+    Object.entries(colors).map(([id, [name, bands, outline]]) => [`fill-${id}`, { label: `ไล่สีตามเสียง · ${name} (ตัวใหญ่บรรทัดเดียว)`, fill: true, text: 'FFFFFF', bands, outline }]),
+  )
 }
 
 // สระบน/ล่าง วรรณยุกต์ ไม่กินความกว้าง
