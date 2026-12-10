@@ -7,6 +7,8 @@
  * prompt ใช้ชุดเดียวกับ pipeline/ (extension/prompts.js) ผลจึงเหมือนรันจาก terminal
  */
 import { BLUEPRINT_FILE, topicsPrompt, scriptPrompt, parseTopics, cleanScript, estimateMinutes, slugify, scoredTopicsPrompt, parseScoredTopics, GENRES, CATEGORIES, categoryOf, resolveMood } from './prompts.js'
+import { parseReadingsBlock } from './readings_block.js'
+import { initReadingsPanel } from './readings_panel.js'
 import { initIcons, setIconLabel } from './icons.js'
 import { portrait, DEPARTMENTS, HANDOFF, AGENT_WORD, elapsed, SEA_ASSETS } from './agents.js'
 import { initPosting } from './posting.js'
@@ -251,7 +253,7 @@ $('askScript').addEventListener('click', async () => {
       $('scriptRawBox').hidden = false
       return setStatus('scriptStatus', 'ChatGPT ไม่ได้ส่งบทกลับมา', 'error')
     }
-    S.script = { text: script, language: S.language, minutes: S.minutes }
+    S.script = { text: script, language: S.language, minutes: S.minutes, readings: parseReadingsBlock(text).readings }
     await save()
     setStatus('scriptStatus', 'เขียนบทเสร็จแล้ว', 'ok')
   } catch (err) {
@@ -289,7 +291,7 @@ async function connectApp() {
   const app = await chrome.runtime.sendMessage({ type: 'ENSURE_APP' })
   if (!app?.ok) throw new Error(app?.error ?? 'เปิดโปรแกรมไม่สำเร็จ')
   await api(app, '/api/import', {
-    topics: S.topics, n: S.selected.n, script: S.script.text, language: S.script.language, targetMinutes: S.script.minutes,
+    topics: S.topics, n: S.selected.n, script: S.script.text, readings: S.script.readings ?? {}, language: S.script.language, targetMinutes: S.script.minutes,
   })
   return app
 }
@@ -3626,6 +3628,8 @@ $('applyUpdate').addEventListener('click', async () => {
 
 await load()
 render()
+// กล่อง "คำที่อ่านผิดบ่อย" ในหัวข้อเสียงพากย์ (extension/readings_panel.js)
+initReadingsPanel({ api, localApp })
 syncGenre() // หมวดที่เลือกไว้ในแผง → ตั้งค่าในเครื่อง (ผลิตต่อเนื่องใช้ค่านี้)
 resumeVoice()
 resumeAuto()
