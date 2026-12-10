@@ -121,7 +121,7 @@
     "subtitles": {
       "style": "active-red"
     },
-    "_subtitles": "style: off | black | white | yellow (มีกล่องพื้นทึบ) | active-yellow | active-red | active-cyan | active-pop | active-purple | active-green (คาราโอเกะ ไฮไลต์คำที่พูด)"
+    "_subtitles": "style: off | black | white | yellow (มีกล่องพื้นทึบ) | active-yellow | active-red | active-cyan | active-pop | active-purple | active-green (คาราโอเกะ ไฮไลต์คำที่พูด) | fill-orange (ตัวใหญ่บรรทัดเดียว คำที่พูดแล้วไล่สีส้ม)"
   },
   "autoPost": {
     "dir": "",
