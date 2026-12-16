@@ -161,7 +161,7 @@ if (autoTopic) {
 }
 
 // ── หมวดของคลิป (พุทธประวัติ / พระเกจิ / ธรรมะทั่วไป) — หมวดพระเกจิดึงประวัติ + ภาพอ้างอิงจากวิกิพีเดียให้เอง ──
-const profile = await ensureProfile(slug, { title, genre: topicPick?.chosen?.genre || config.script.genre })
+const profile = await ensureProfile(slug, { title, genre: config.script.genre === 'custom' ? 'custom' : topicPick?.chosen?.genre || config.script.genre })
 
 // ── สถานะของแต่ละแผนก ──
 const DEPARTMENTS = [
@@ -421,7 +421,7 @@ async function scriptDepartment() {
       continue
     }
     // ผู้ใช้ไม่เอาบทขึ้นต้น "คุณเคย…ไหม" (เชย ซ้ำทุกคลิป) → ขอใหม่ · รอบสุดท้ายยอมรับ ไม่ให้งานผลิตค้าง
-    if (opensWithHaveYouEver(text) && attempt < 3) {
+    if (config.script.genre !== 'custom' && opensWithHaveYouEver(text) && attempt < 3) {
       console.warn(`   บทขึ้นต้นด้วย "คุณเคย…ไหม" ("${text.trim().split(/\r?\n/)[0].slice(0, 40)}") — ขอเขียนใหม่ให้เข้าเรื่องเลย`)
       feedback = '\n\n⚠️ บทรอบก่อนขึ้นต้นด้วยคำถาม "คุณเคย…ไหม" ซึ่งห้ามใช้ — เขียนบทใหม่ทั้งหมด บรรทัดแรกเข้าเรื่องทันทีด้วยเหตุการณ์หรือภาพที่กำลังเกิดขึ้น และห้ามใช้รูปประโยค "คุณเคย…ไหม/เคยไหม" ตลอดทั้งบท'
       continue

@@ -61,6 +61,7 @@ const UI_ASSETS = {
   '/assets/icons.js': ['icons.js', 'text/javascript; charset=utf-8'],
   '/assets/script-editor.js': ['script-editor.js', 'text/javascript; charset=utf-8'],
   '/assets/ai-instructions.js': ['ai-instructions.js', 'text/javascript; charset=utf-8'],
+  '/assets/custom-category.js': ['custom-category.js', 'text/javascript; charset=utf-8'],
   '/assets/cartoon-auto.svg': ['icons/cartoon-auto.svg', 'image/svg+xml'],
 }
 
@@ -884,7 +885,7 @@ export function createUi({ jobs, enqueue, lastPoll, token, port, json, readBody,
         const language = ['th', 'en', 'zh'].includes(body.language) ? body.language : config.script.language
         const titleLanguage = ['th', 'en', 'zh'].includes(body.titleLanguage) ? body.titleLanguage : (config.script.titleLanguage ?? language)
         const minutes = Number(body.minutes) > 0 ? Number(body.minutes) : config.script.targetMinutes
-        const genre = GENRES.includes(body.genre) ? body.genre : 'mix'
+        const genre = (body.genre === 'custom' || GENRES.includes(body.genre)) ? body.genre : 'mix'
         if (categoryOf(genre)?.id === 'self' && !selfMonkReady()) return json(res, 400, { error: SELF_NOT_READY }), true
         // เริ่มใหม่ตั้งแต่แผนกที่เลือก (ไม่ใส่ = ทำต่อจากที่ค้าง) — ต้องมีหัวข้อ ใช้กับคลิปที่มีอยู่แล้ว
         const restartFrom = fromScript ? 'voice' : title && ['script', 'voice', 'art', 'images', 'clips', 'edit'].includes(body.restartFrom) ? body.restartFrom : null
@@ -1021,7 +1022,7 @@ export function createUi({ jobs, enqueue, lastPoll, token, port, json, readBody,
             if (ART_STYLES[body.artStyle]) c.art = { ...(c.art ?? {}), style: body.artStyle }
             if (BUDDHA_NARRATIONS[body.buddhaNarration]) c.script.buddhaNarration = body.buddhaNarration
             // หมวดเนื้อหาที่เลือกในแผงข้าง — ผลิตต่อเนื่องใช้ค่านี้ (เดิมแผงข้างไม่ได้บันทึก ผลิตต่อเนื่องเลยไม่รู้หมวดที่เลือก)
-            if (body.genre === 'mix' || GENRES.includes(body.genre)) c.script.genre = body.genre
+            if (body.genre === 'mix' || (body.genre === 'custom' || GENRES.includes(body.genre))) c.script.genre = body.genre
             if (MOTION_PRESETS[body.motion]) c.render.motion = body.motion
             // ชวนคุยท้ายคลิป: 'on' (ค่าเริ่มต้น) | 'off' — ใช้กับบทที่เขียนหลังจากนี้
             if (['on', 'off'].includes(body.engage)) c.script.engage = body.engage === 'on'
@@ -1131,7 +1132,7 @@ export function createUi({ jobs, enqueue, lastPoll, token, port, json, readBody,
       if (req.method === 'POST' && path === '/api/topics') {
         const { titleLanguage, genre } = await readBody(req)
         const config = loadConfig()
-        if (GENRES.includes(genre)) config.script.genre = genre
+        if ((genre === 'custom' || GENRES.includes(genre))) config.script.genre = genre
         if (titleLanguage) {
           if (!['th', 'en', 'zh'].includes(titleLanguage)) return json(res, 400, { error: 'ภาษาต้องเป็น th, en หรือ zh' }), true
           config.script.titleLanguage = titleLanguage

@@ -143,7 +143,7 @@ export function pickClip(s, config, rand = Math.random, made = {}) {
   // โหมดเฉพาะ (พระสอนธรรม) เลือกไว้ = ทุกคลิปเป็นโหมดนั้น ไม่สุ่มหมวดทับ แม้ติ๊ก "สุ่มหมวด" ไว้
   const fixed = categoryOf(config.script.genre)
   return {
-    genre: fixed?.exclusive ? fixed.name : s.random.genre ? shareGenre(s.genreShare, made, rand) ?? 'mix' : GENRES.includes(config.script.genre) ? config.script.genre : 'mix',
+    genre: config.script.genre === 'custom' ? 'custom' : fixed?.exclusive ? fixed.name : s.random.genre ? shareGenre(s.genreShare, made, rand) ?? 'mix' : GENRES.includes(config.script.genre) ? config.script.genre : 'mix',
     language,
     // ชื่อเรื่องภาษาเดียวกับเสียงพากย์เมื่อสุ่มภาษา (คลิปจีนชื่อจีน)
     titleLanguage: s.random.language ? language : config.script.titleLanguage ?? language,

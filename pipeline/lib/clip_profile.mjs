@@ -251,7 +251,7 @@ async function fetchBuddha(slug, log) {
 export async function ensureProfile(slug, { title, genre, log = console.log } = {}) {
   let profile = readProfile(slug)
   if (!profile) {
-    const category = categoryOf(genre)?.id ?? detectCategory(title)
+    const category = genre === 'custom' || loadConfig().script.genre === 'custom' ? 'custom' : categoryOf(genre)?.id ?? detectCategory(title)
     // โหมดพระสอนธรรมต้องมีรูปหน้าพระก่อน — ไม่งั้นได้พระหน้าใครก็ไม่รู้
     if (category === 'self' && !selfMonkReady()) throw new Error(SELF_NOT_READY)
     // แนวเนื้อหา: autopilot สุ่มไว้แล้วตอนคิดหัวข้อ (CLIP_MOOD) → หัวข้อกับบทเป็นแนวเดียวกัน · ไม่มี = ตามตั้งค่าคลิป

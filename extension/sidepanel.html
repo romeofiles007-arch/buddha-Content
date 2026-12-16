@@ -269,6 +269,7 @@
   <label class="pick categoryPicker" id="genreBox">หมวดเนื้อหา
       <select id="topicGenre" aria-label="หมวดคลิป"></select>
     </label>
+    <p class="hint" id="customGenreHint">กรอกคำแนะนำเพิ่มเติมให้ AI ได้ทุกหมวด แม้ไม่ได้เลือกกำหนดหมวดหมู่เอง</p>
 
   <!-- โหมดพระสอนธรรม (ตัวเราเอง): รูปหน้าพระ + ชื่อในคลิป — แสดงเฉพาะเมื่อเลือกโหมดนี้ -->
   <style>
@@ -378,7 +379,7 @@
     <div class="aiNotes" id="aiInstructionsBox" role="group" aria-labelledby="aiInstructionsLabel">
       <label id="aiInstructionsLabel" for="aiInstructions">คำแนะนำเพิ่มเติมที่ AI ต้องทำตาม</label>
       <textarea id="aiInstructions" rows="4" maxlength="6000" spellcheck="false" placeholder="เช่น ใช้ภาษาพูด ไม่ใช้คำยาก เปิดเรื่องให้ชวนติดตาม และยกตัวอย่างให้เห็นภาพ"></textarea>
-      <p class="hint">ใช้กับ AI เลือกหัวข้อ เขียนบท และกำกับภาพ · บันทึกไว้ใช้ครั้งต่อไปได้</p>
+      <p class="hint" id="aiInstructionsHint">ใช้กับ AI เลือกหัวข้อ เขียนบท และกำกับภาพ · บันทึกไว้ใช้ครั้งต่อไปได้</p>
       <div class="controls"><button class="ghost" id="saveAiInstructions" type="button">บันทึกไว้ใช้ครั้งต่อไป</button><button class="ghost" id="clearAiInstructions" type="button">ล้างคำแนะนำ</button></div>
       <div class="status" id="aiInstructionsStatus" role="status" aria-live="polite"></div>
     </div>

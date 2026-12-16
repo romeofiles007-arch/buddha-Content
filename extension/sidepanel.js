@@ -1,3 +1,4 @@
+import { CUSTOM_GENRE_LABEL, bindCustomGenre } from './custom-category.js'
 import { createAiInstructions, applyAiInstructions } from './ai-instructions.js'
 import { createScriptEditor } from './script-editor.js'
 /**
@@ -256,7 +257,7 @@ async function writeScript() {
   setStatus('scriptEditStatus', 'กำลังเขียนบทใหม่ — บทเดิมยังอยู่จนกว่าจะเขียนสำเร็จ', 'busy')
   $('scriptRawBox').hidden = true
   S.minutes = Math.min(60, Math.max(1, Number($('minutes').value) || 1))
-  const opts = { language: S.language, targetMinutes: S.minutes, wordsPerMinute: WORDS_PER_MINUTE, engage: clip?.engage !== 'off', mood: S.mood ?? resolveMood(clip?.mood) }
+  const opts = { genre: S.genre, language: S.language, targetMinutes: S.minutes, wordsPerMinute: WORDS_PER_MINUTE, engage: clip?.engage !== 'off', mood: S.mood ?? resolveMood(clip?.mood) }
   // โหมดพระสอนธรรม: บทเป็นพระพูดเอง ("อาตมา") ตามกฎของโหมด
   if (selfMode()) opts.profile = { category: 'self', self: { name: selfMonk?.name ?? '' } }
   try {
@@ -300,7 +301,7 @@ $('downloadScript').addEventListener('click', () => {
 
 // ── โปรแกรมในเครื่อง (bridge) ──
 async function api(app, path, body) {
-  if (body && ['/api/autopilot', '/api/autopilot/from-script', '/api/topics', '/api/script', '/api/shotlist/start'].includes(path)) await aiNotes.flush()
+  if (body && ['/api/autopilot', '/api/autopilot/from-script', '/api/topics', '/api/script', '/api/shotlist/start', '/api/production/start', '/api/production/resume'].includes(path)) await aiNotes.flush()
   const res = await fetch(`${app.url}${path.slice(1)}`, {
     method: body ? 'POST' : 'GET',
     headers: { 'content-type': 'application/json', 'x-bridge-token': app.token },
@@ -1573,6 +1574,7 @@ function renderTopicMode() {
   renderMyBuddha()
   $('topicGenre').disabled = busy || localBusy()
   $('topicGenre').value = categoryGenre(S.genre)
+  customGenre.render()
   $('topicAutoHint').hidden = mode !== 'auto'
   $('autoTitleBox').hidden = mode === 'auto' && !autoRunning
   $('suggestTopics').disabled = busy || localBusy()
@@ -1613,14 +1615,15 @@ function renderTopicMode() {
 }
 
 // ── แนวคลิป: สุ่มหลากหลาย หรือเจาะแนวเดียว ──
-for (const g of ['mix', ...GENRES]) {
+for (const g of ['mix', ...GENRES, 'custom']) {
   // โหมดเฉพาะ (พระสอนธรรม) แยกเป็นกลุ่มท้ายรายการ — ไม่อยู่ใน "คละ"
   const label = g === 'mix' ? 'คละทั้ง 3 หมวด' : categoryOf(g)?.exclusive ? `🙏 ${g} · โหมดเฉพาะ` : g
-  $('topicGenre').append(Object.assign(document.createElement('option'), { value: g, textContent: label }))
+  $('topicGenre').append(Object.assign(document.createElement('option'), { value: g, textContent: g === 'custom' ? CUSTOM_GENRE_LABEL : label }))
 }
 const selfMode = () => categoryOf(S.genre)?.id === 'self'
 /** บันทึกหมวดที่เลือกลงตั้งค่าในเครื่อง — ผลิตต่อเนื่องใช้หมวดนี้ */
 const syncGenre = async () => api(await localApp(), '/api/clip-settings', { genre: categoryGenre(S.genre) }).catch(() => null)
+const customGenre = bindCustomGenre({ select: $('topicGenre'), hint: $('customGenreHint'), input: $('aiInstructions'), box: $('aiInstructionsBox'), notesHint: $('aiInstructionsHint'), notesLabel: $('aiInstructionsLabel') })
 $('topicGenre').addEventListener('change', async () => {
   S.genre = $('topicGenre').value
   applyCategoryTheme(S.genre)

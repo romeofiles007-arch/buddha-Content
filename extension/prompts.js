@@ -1,3 +1,4 @@
+import { customGenreRule, customTopicsPrompt, customScriptPrompt } from './custom-category.js'
 import { aiInstructionsRule } from './ai-instructions.js'
 export { aiInstructionsRule } from './ai-instructions.js'
 /**
@@ -206,6 +207,7 @@ export function categoryOf(value) {
  * อ่านหมวดของหัวข้อไม่ออก (ไม่มีคอลัมน์ Genre / ชื่อแปลก) = ผ่าน ตัดเฉพาะข้อที่บอกชัดว่าเป็นหมวดอื่น
  */
 export function topicInGenre(topic, genre) {
+  if (genre === 'custom') return true
   const want = categoryOf(genre)
   if (!want) return true
   const got = categoryOf(topic?.genre)
@@ -255,6 +257,7 @@ ${detail}${monks}
  * profile = { category: 'buddha'|'monk'|'dhamma', monk?: { name, wikiTitle, summary } }
  */
 export function categoryRule(profile, stage = 'script') {
+  if (profile?.category === 'custom') return customGenreRule()
   const c = CATEGORIES.find((x) => x.id === profile?.category)
   if (!c) return ''
   if (c.id === 'self') return selfRule(profile, stage)
@@ -333,6 +336,7 @@ function lang(code) {
 }
 
 export function topicsPrompt(blueprint, { aiInstructions = '', titleLanguage = 'en', genre = 'mix', narration = 'teach', mood = 'off' } = {}) {
+  if (genre === 'custom') return customTopicsPrompt({ aiInstructions, languageName: lang(titleLanguage).name, scored: false })
   const title = lang(titleLanguage)
   return `${blueprint}
 
@@ -483,6 +487,7 @@ export function pickThemes(n = 5, recent = []) {
 }
 
 export function scoredTopicsPrompt(blueprint, { aiInstructions = '', titleLanguage = 'th', minutes = 5, avoid = [], seen = [], genre = 'mix', narration = 'teach', themes = pickThemes(5), mood = 'off', insights = '' } = {}) {
+  if (genre === 'custom') return customTopicsPrompt({ aiInstructions, languageName: lang(titleLanguage).name, scored: true, minutes, avoid, seen, insights })
   const title = lang(titleLanguage)
   // ทั้งชุดเป็นหมวด 1 แบบย้อนรอยพุทธกาล → ใช้มุมเล่าและกฎธีมของแนวนี้แทนสูตรชีวิตคนยุคนี้
   const story = categoryOf(genre)?.id === 'buddha' && narration === 'story'
@@ -684,7 +689,8 @@ function scriptThemeRule(theme) {
 - ตัวอย่างชีวิตในบทต้องอยู่ในด้านชีวิตนี้ ห้ามพาไปเรื่องพ่อแม่ ลูก หลาน ถ้าด้านชีวิตไม่ใช่ครอบครัว\n`
 }
 
-export function scriptPrompt(blueprint, title, { aiInstructions = '', language = 'th', targetMinutes = 10, wordsPerMinute = 150, profile = null, theme = null, engage = true, mood = 'off', insights = '' } = {}) {
+export function scriptPrompt(blueprint, title, { genre = 'mix', aiInstructions = '', language = 'th', targetMinutes = 10, wordsPerMinute = 150, profile = null, theme = null, engage = true, mood = 'off', insights = '' } = {}) {
+  if (genre === 'custom' || profile?.category === 'custom') return customScriptPrompt({ title, aiInstructions, languageName: lang(language).name, lengthRule: lengthTarget(language, targetMinutes, wordsPerMinute, paceOf(profile)), personRule: lang(language).person, engagementRule: engage ? engageRule(language) : '', readingsRule: language === 'th' ? READINGS_RULE : '' })
   const vo = lang(language)
   return `${blueprint}
 
