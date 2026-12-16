@@ -18,6 +18,7 @@ import { dueToday, runAnalysis, pickMode, insightsText, analysisUse, useLines, c
 import { pageForNew, pageForClip, savePlan, plannedPage, clipCategory as pageCategory } from './lib/posting.mjs'
 import { PENDING_USAGE, adoptPendingUsage } from './lib/usage.mjs'
 import { spawn } from 'node:child_process'
+import { applyAiInstructions } from '../extension/ai-instructions.js'
 import { existsSync, readFileSync, writeFileSync, statSync, readdirSync, mkdirSync, renameSync, copyFileSync, unlinkSync } from 'node:fs'
 import { join, dirname, basename } from 'node:path'
 import { loadConfig, projectDir, slugify, ROOT } from './lib/config.mjs'
@@ -363,6 +364,7 @@ function geminiWeb() {
 
 /** ถาม ChatGPT ผ่านคิวของ bridge — ลองใหม่เมื่อหน้าเว็บค้างหรือ ChatGPT ตอบไม่ได้ */
 async function askChatGPT(prompt, label, { tries = 3, attachments, timeoutMs = 40 * 60_000, newChat = true } = {}) {
+  prompt = applyAiInstructions(prompt, config.script.aiInstructions)
   let lastError
   for (let attempt = 1; ; attempt++) {
     try {

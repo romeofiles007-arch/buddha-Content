@@ -21,14 +21,14 @@ export function blueprint(config) {
 export const clipMood = (config) => shared.resolveMood(process.env.CLIP_MOOD || config.script?.mood)
 
 export function topicsPrompt(config) {
-  return shared.topicsPrompt(blueprint(config), { titleLanguage: config.script.titleLanguage, genre: config.script.genre, narration: config.script.buddhaNarration, mood: clipMood(config) })
+  return shared.topicsPrompt(blueprint(config), { aiInstructions: config.script.aiInstructions, titleLanguage: config.script.titleLanguage, genre: config.script.genre, narration: config.script.buddhaNarration, mood: clipMood(config) })
 }
 
 export const { parseScoredTopics } = shared
 
 /** หัวข้อพร้อมคะแนน — ชื่อหัวข้อใช้ภาษาเดียวกับเสียงพากย์ของคลิป */
 export function scoredTopicsPrompt(config, { avoid = [], seen = [], themes, insights = '' } = {}) {
-  return shared.scoredTopicsPrompt(blueprint(config), { titleLanguage: config.script.language, minutes: config.script.targetMinutes, avoid, seen, genre: config.script.genre, narration: config.script.buddhaNarration, mood: clipMood(config), themes: themes ?? shared.pickThemes(5, recentThemes()), insights })
+  return shared.scoredTopicsPrompt(blueprint(config), { aiInstructions: config.script.aiInstructions, titleLanguage: config.script.language, minutes: config.script.targetMinutes, avoid, seen, genre: config.script.genre, narration: config.script.buddhaNarration, mood: clipMood(config), themes: themes ?? shared.pickThemes(5, recentThemes()), insights })
 }
 
 /** profile = โปรไฟล์ของคลิป (หมวด + พระเกจิ) จาก clip_profile.mjs — ไม่มี = ให้ ChatGPT ดูหมวดจากชื่อเรื่อง */
@@ -69,7 +69,7 @@ ${SHOT_VARIETY_RULE}
 ${bodyStyleRule(activeCharacter(slug), readProfile(slug))}${shared.categoryRule(readProfile(slug), 'image') ? `\n${shared.categoryRule(readProfile(slug), 'image')}` : ''}
 - Env ต้องเป็นฉากที่มีรายละเอียดตาม BACKGROUNDS ใน Style Bible (สถานที่ + ของประกอบฉาก 3–6 ชิ้น + แสง/บรรยากาศ + โทนสี) ห้ามเขียนแค่ "พื้นหลังสีเรียบ"
 - แสงและโทนสีของ Env เลือกตาม COLOR MOOD ใน Style Bible ให้ตรงอารมณ์ของบรรทัดนั้น — โทนหลักเย็นสบายตา ห้ามบรรยายฉากเป็นแสงทอง/โทนเหลืองทั้งภาพ
-${imageLanguageRule(clipLanguage(config, slug))}`
+${imageLanguageRule(clipLanguage(config, slug))}${shared.aiInstructionsRule(config.script.aiInstructions, "กำกับภาพ")}`
 }
 
 /**
@@ -142,7 +142,7 @@ ${shared.COLOR_MOOD_RULE}
 
 ${agentBrief}
 
-ย้ำ: ทุกภาพลงสีเต็ม ห้ามขาวดำ/โทนเทา · ห้ามมีป้ายชื่อ @TAG หรือชื่อตัวละครในภาพ — ตัวอักษรในภาพมีได้เฉพาะข้อความที่ shot สั่งไว้ในเครื่องหมายคำพูดเท่านั้น`
+ย้ำ: ทุกภาพลงสีเต็ม ห้ามขาวดำ/โทนเทา · ห้ามมีป้ายชื่อ @TAG หรือชื่อตัวละครในภาพ — ตัวอักษรในภาพมีได้เฉพาะข้อความที่ shot สั่งไว้ในเครื่องหมายคำพูดเท่านั้น${shared.aiInstructionsRule(config.script.aiInstructions, "วาดภาพ")}`
 }
 
 /** แยก shot list ออกจาก OUTPUT 5 แล้วจับคู่กับช่อง shot ที่เราคำนวณไว้ */

@@ -1,3 +1,5 @@
+import { aiInstructionsRule } from './ai-instructions.js'
+export { aiInstructionsRule } from './ai-instructions.js'
 /**
  * prompt ของขั้นหัวข้อ + บทพากย์ — ใช้ร่วมกันทั้งแผงข้างของ extension และ pipeline/ (Node)
  * จึงต้องเป็นฟังก์ชันล้วน ไม่แตะไฟล์หรือ API ของ Chrome — ผู้เรียกเป็นคนอ่าน Blueprint มาส่งให้
@@ -330,7 +332,7 @@ function lang(code) {
   return l
 }
 
-export function topicsPrompt(blueprint, { titleLanguage = 'en', genre = 'mix', narration = 'teach', mood = 'off' } = {}) {
+export function topicsPrompt(blueprint, { aiInstructions = '', titleLanguage = 'en', genre = 'mix', narration = 'teach', mood = 'off' } = {}) {
   const title = lang(titleLanguage)
   return `${blueprint}
 
@@ -341,7 +343,7 @@ export function topicsPrompt(blueprint, { titleLanguage = 'en', genre = 'mix', n
 **ชื่อหัวข้อทั้ง 5 ต้องเป็น${title.name}เท่านั้น**
 ${genreRule(genre, narration)}${moodRule(mood, 'topics')}
 ห้ามมีคำนำ ห้ามมีคำอธิบาย ห้ามมีอะไรปิดท้ายนอกจากตาราง
-ตอบเป็นข้อความในแชตเท่านั้น อย่าสร้างไฟล์`
+ตอบเป็นข้อความในแชตเท่านั้น อย่าสร้างไฟล์${aiInstructionsRule(aiInstructions, "เลือกหัวข้อ")}`
 }
 
 /**
@@ -480,7 +482,7 @@ export function pickThemes(n = 5, recent = []) {
   return areas.map((area, i) => ({ area, dhamma: dhammas[i] }))
 }
 
-export function scoredTopicsPrompt(blueprint, { titleLanguage = 'th', minutes = 5, avoid = [], seen = [], genre = 'mix', narration = 'teach', themes = pickThemes(5), mood = 'off', insights = '' } = {}) {
+export function scoredTopicsPrompt(blueprint, { aiInstructions = '', titleLanguage = 'th', minutes = 5, avoid = [], seen = [], genre = 'mix', narration = 'teach', themes = pickThemes(5), mood = 'off', insights = '' } = {}) {
   const title = lang(titleLanguage)
   // ทั้งชุดเป็นหมวด 1 แบบย้อนรอยพุทธกาล → ใช้มุมเล่าและกฎธีมของแนวนี้แทนสูตรชีวิตคนยุคนี้
   const story = categoryOf(genre)?.id === 'buddha' && narration === 'story'
@@ -508,7 +510,7 @@ ${insightsRule(insights, 'topics')}ให้คะแนนแต่ละหั
 | # | Video Title | Genre | Theme | Hook | Search | Visual | Score | Why |
 |---|---|---|---|---|---|---|---|---|
 
-ห้ามมีคำนำหรือคำอธิบายนอกตาราง ตอบเป็นข้อความในแชตเท่านั้น อย่าสร้างไฟล์`
+ห้ามมีคำนำหรือคำอธิบายนอกตาราง ตอบเป็นข้อความในแชตเท่านั้น อย่าสร้างไฟล์${aiInstructionsRule(aiInstructions, "เลือกและให้คะแนนหัวข้อ")}`
 }
 
 /** หัวตาราง → ตำแหน่งคอลัมน์ { title, genre, theme, hook, search, visual, score, why } (ไม่มีคอลัมน์ไหน = ไม่มี key) */
@@ -682,7 +684,7 @@ function scriptThemeRule(theme) {
 - ตัวอย่างชีวิตในบทต้องอยู่ในด้านชีวิตนี้ ห้ามพาไปเรื่องพ่อแม่ ลูก หลาน ถ้าด้านชีวิตไม่ใช่ครอบครัว\n`
 }
 
-export function scriptPrompt(blueprint, title, { language = 'th', targetMinutes = 10, wordsPerMinute = 150, profile = null, theme = null, engage = true, mood = 'off', insights = '' } = {}) {
+export function scriptPrompt(blueprint, title, { aiInstructions = '', language = 'th', targetMinutes = 10, wordsPerMinute = 150, profile = null, theme = null, engage = true, mood = 'off', insights = '' } = {}) {
   const vo = lang(language)
   return `${blueprint}
 
@@ -706,7 +708,7 @@ ${insightsRule(insights, 'script')}ข้อกำหนดของ output — 
 - 1 บรรทัด = 1 ช่วงลมหายใจ (ประโยคสั้น 6-14 คำ)
 - ใช้ ... แทนช่วงพักสั้น, เว้นบรรทัดว่างแทนการขึ้นบทใหม่
 - ห้ามใส่ [pause] marker ใดๆ
-- ${profile?.category === 'self' ? SELF_PERSON[language] ?? SELF_PERSON.th : profile?.category === 'buddha' && language !== 'en' && profile.narration === 'story' ? 'เล่าแบบผู้บรรยายสารคดี สุภาพ ไม่ใช้ "คุณ" ลงท้าย "ครับ" ได้เฉพาะประโยคชวนติดตาม' : profile?.category === 'buddha' && language !== 'en' ? 'ไม่ใช้ "คุณ" ไม่ถามคนดู — สอนแบบผู้แสดงธรรม ใช้ "เรา" ได้เมื่อพูดถึงการปฏิบัติ (เช่น "เมื่อเราตั้งใจภาวนา…") · แบบ ค พระพุทธเจ้าเรียกพระองค์ว่า "เรา"/"ตถาคต" และเรียกผู้ฟังว่า "ภิกษุทั้งหลาย"/"เธอ" ได้' : vo.person}${engage ? `\n${engageRule(language)}` : ''}${language === 'th' ? `\n${READINGS_RULE}` : ''}`
+- ${profile?.category === 'self' ? SELF_PERSON[language] ?? SELF_PERSON.th : profile?.category === 'buddha' && language !== 'en' && profile.narration === 'story' ? 'เล่าแบบผู้บรรยายสารคดี สุภาพ ไม่ใช้ "คุณ" ลงท้าย "ครับ" ได้เฉพาะประโยคชวนติดตาม' : profile?.category === 'buddha' && language !== 'en' ? 'ไม่ใช้ "คุณ" ไม่ถามคนดู — สอนแบบผู้แสดงธรรม ใช้ "เรา" ได้เมื่อพูดถึงการปฏิบัติ (เช่น "เมื่อเราตั้งใจภาวนา…") · แบบ ค พระพุทธเจ้าเรียกพระองค์ว่า "เรา"/"ตถาคต" และเรียกผู้ฟังว่า "ภิกษุทั้งหลาย"/"เธอ" ได้' : vo.person}${engage ? `\n${engageRule(language)}` : ''}${language === 'th' ? `\n${READINGS_RULE}` : ''}${aiInstructionsRule(aiInstructions, "เขียนบท")}`
 }
 
 /**

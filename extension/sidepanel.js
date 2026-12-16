@@ -1,3 +1,4 @@
+import { createAiInstructions, applyAiInstructions } from './ai-instructions.js'
 import { createScriptEditor } from './script-editor.js'
 /**
  * แผงข้างของ Chrome — สั่ง ChatGPT ตรงๆ จากแผงนี้ ไม่ต้องติดตั้งหรือเปิดโปรแกรมอะไรเพิ่ม
@@ -49,6 +50,14 @@ async function load() {
   }
 }
 const save = () => chrome.storage.local.set({ panel: S })
+const aiNotes = createAiInstructions({
+  input: $('aiInstructions'), saveButton: $('saveAiInstructions'), clearButton: $('clearAiInstructions'),
+  read: async () => api(await localApp(), '/api/ai-instructions'),
+  write: async (text) => api(await localApp(), '/api/ai-instructions', { text }),
+  cache: ({ text, pending }) => { S.aiInstructions = text; S.aiInstructionsPending = pending; save().catch(() => {}) },
+  onStatus: (text, kind) => setStatus('aiInstructionsStatus', text, kind),
+})
+
 
 function setStatus(id, text, kind = '') {
   const el = $(id)
@@ -118,6 +127,7 @@ async function freshChatTab() {
 }
 
 async function askChatGPT(prompt, attachments) {
+  prompt = applyAiInstructions(prompt, await aiNotes.flush())
   // บอก background ให้พักงาน ChatGPT จาก bridge ระหว่างนี้ (หมดอายุเองใน 20 นาทีกันค้าง)
   await chrome.storage.session.set({ chatAskUntil: Date.now() + 20 * 60_000 })
   try {
@@ -290,6 +300,7 @@ $('downloadScript').addEventListener('click', () => {
 
 // ── โปรแกรมในเครื่อง (bridge) ──
 async function api(app, path, body) {
+  if (body && ['/api/autopilot', '/api/autopilot/from-script', '/api/topics', '/api/script', '/api/shotlist/start'].includes(path)) await aiNotes.flush()
   const res = await fetch(`${app.url}${path.slice(1)}`, {
     method: body ? 'POST' : 'GET',
     headers: { 'content-type': 'application/json', 'x-bridge-token': app.token },
@@ -3711,6 +3722,7 @@ $('applyUpdate').addEventListener('click', async () => {
 })
 
 await load()
+aiNotes.load({ text: S.aiInstructions ?? '', pending: S.aiInstructionsPending === true }).catch(() => {})
 render()
 // กล่อง "คำที่อ่านผิดบ่อย" ในหัวข้อเสียงพากย์ (extension/readings_panel.js)
 initReadingsPanel({ api, localApp })
